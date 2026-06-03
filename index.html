@@ -277,6 +277,33 @@
       line-height: 1.65;
     }
 
+    .sound-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 12px;
+      padding: 10px 12px;
+      border: 1px solid #dce7dc;
+      border-radius: 8px;
+      background: #f7faf6;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .toggle {
+      min-height: 34px;
+      min-width: 74px;
+      padding: 0 12px;
+      color: var(--text);
+      background: #dfe9df;
+    }
+
+    .toggle[aria-pressed="true"] {
+      color: #ffffff;
+      background: var(--accent);
+    }
+
     @media (max-width: 860px) {
       body {
         padding: 14px;
@@ -356,6 +383,10 @@
           <button class="secondary" id="clearSelect" type="button">取消选择</button>
         </div>
         <p class="message" id="message">点两张相同水果，能连起来就收进果篮。</p>
+        <div class="sound-row">
+          <span>背景音乐</span>
+          <button class="toggle" id="musicToggle" type="button" aria-pressed="true">开启</button>
+        </div>
       </section>
 
       <section class="panel">
@@ -382,6 +413,7 @@
     const hintButton = document.querySelector("#hintButton");
     const shuffleButton = document.querySelector("#shuffleButton");
     const clearSelectBtn = document.querySelector("#clearSelect");
+    const musicToggle = document.querySelector("#musicToggle");
     const overlay = document.querySelector("#overlay");
     const overlayTitle = document.querySelector("#overlayTitle");
     const overlayText = document.querySelector("#overlayText");
@@ -396,12 +428,17 @@
     let timer = null;
     let locked = false;
     let best = Number(localStorage.getItem("linkBestSeconds") || 0);
+    let musicEnabled = localStorage.getItem("linkMusicEnabled") !== "false";
+    let audioContext = null;
+    let musicTimer = null;
+    let musicStep = 0;
 
     bestEl.textContent = best ? formatTime(best) : "--";
     newGame();
 
     function newGame() {
       stopTimer();
+      stopMusic();
       selected = null;
       moves = 0;
       remainingPairs = totalPairs;
@@ -419,6 +456,7 @@
         startedAt = Date.now() - elapsedBeforeStart;
         timer = setInterval(updateStats, 250);
       }
+      startMusic();
       overlay.hidden = true;
     }
 
@@ -567,6 +605,7 @@
 
     function completeGame() {
       stopTimer();
+      stopMusic();
       const seconds = Math.floor((Date.now() - startedAt) / 1000);
       elapsedBeforeStart = seconds * 1000;
       if (!best || seconds < best) {
@@ -756,6 +795,75 @@
       messageEl.textContent = text;
     }
 
+    function updateMusicToggle() {
+      musicToggle.textContent = musicEnabled ? "开启" : "关闭";
+      musicToggle.setAttribute("aria-pressed", String(musicEnabled));
+    }
+
+    function toggleMusic() {
+      musicEnabled = !musicEnabled;
+      localStorage.setItem("linkMusicEnabled", String(musicEnabled));
+      updateMusicToggle();
+
+      if (musicEnabled && timer) {
+        startMusic();
+        setMessage("背景音乐已开启，水果节拍启动。");
+      } else {
+        stopMusic();
+        setMessage("背景音乐已关闭，安静连也很优雅。");
+      }
+    }
+
+    function startMusic() {
+      if (!musicEnabled || musicTimer) return;
+
+      audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
+      audioContext.resume();
+      musicStep = 0;
+      playMusicStep();
+      musicTimer = setInterval(playMusicStep, 320);
+    }
+
+    function stopMusic() {
+      if (musicTimer) {
+        clearInterval(musicTimer);
+        musicTimer = null;
+      }
+    }
+
+    function playMusicStep() {
+      if (!audioContext || !musicEnabled) return;
+
+      const melody = [523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 880.00, 698.46];
+      const bass = [261.63, 329.63, 392.00, 329.63];
+      const now = audioContext.currentTime;
+      const note = melody[musicStep % melody.length];
+      const bassNote = bass[Math.floor(musicStep / 2) % bass.length];
+
+      playTone(note, now, 0.16, 0.055, "triangle");
+      if (musicStep % 2 === 0) {
+        playTone(bassNote, now, 0.20, 0.032, "sine");
+      }
+
+      musicStep += 1;
+    }
+
+    function playTone(frequency, start, duration, volume, type) {
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+
+      oscillator.type = type;
+      oscillator.frequency.setValueAtTime(frequency, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(volume, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+
+      oscillator.connect(gain);
+      gain.connect(audioContext.destination);
+      oscillator.start(start);
+      oscillator.stop(start + duration + 0.03);
+    }
+
     function shuffle(items) {
       for (let i = items.length - 1; i > 0; i -= 1) {
         const j = Math.floor(Math.random() * (i + 1));
@@ -775,6 +883,8 @@
     hintButton.addEventListener("click", showHint);
     shuffleButton.addEventListener("click", shuffleRemaining);
     clearSelectBtn.addEventListener("click", clearSelection);
+    musicToggle.addEventListener("click", toggleMusic);
+    updateMusicToggle();
   </script>
 </body>
 </html>
