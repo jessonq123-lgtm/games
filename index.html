@@ -1,0 +1,780 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>水果连连看</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f6f8f4;
+      --surface: #ffffff;
+      --surface-2: #eef5ee;
+      --text: #1f2a24;
+      --muted: #66746d;
+      --line: #d7e0d7;
+      --accent: #34a853;
+      --accent-2: #f5b83d;
+      --danger: #e8584f;
+      --link: #28b8a9;
+      --shadow: 0 22px 60px rgba(37, 59, 45, 0.16);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background:
+        linear-gradient(135deg, rgba(52, 168, 83, 0.12), transparent 34%),
+        linear-gradient(315deg, rgba(245, 184, 61, 0.16), transparent 30%),
+        var(--bg);
+      color: var(--text);
+      font-family: Arial, "Microsoft YaHei", "PingFang SC", sans-serif;
+    }
+
+    main {
+      width: min(1060px, 100%);
+      display: grid;
+      grid-template-columns: minmax(320px, 1fr) 300px;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .game {
+      position: relative;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .board-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 8 / 6;
+      min-height: 280px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+      background:
+        linear-gradient(90deg, rgba(31, 42, 36, 0.035) 1px, transparent 1px),
+        linear-gradient(rgba(31, 42, 36, 0.035) 1px, transparent 1px),
+        #f9fcf7;
+      background-size: 12.5% 16.666%;
+    }
+
+    .board {
+      position: absolute;
+      inset: 10px;
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      grid-template-rows: repeat(6, minmax(0, 1fr));
+      gap: 8px;
+      z-index: 1;
+    }
+
+    .tile {
+      position: relative;
+      display: grid;
+      place-items: center;
+      min-width: 0;
+      min-height: 0;
+      border: 1px solid #d9e4d9;
+      border-radius: 8px;
+      background: linear-gradient(180deg, #ffffff, #eef7ef);
+      box-shadow: 0 5px 0 #d7e7d8;
+      font-size: clamp(22px, 5vw, 42px);
+      cursor: pointer;
+      transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease, opacity 180ms ease;
+      user-select: none;
+    }
+
+    .tile:hover {
+      transform: translateY(-2px);
+      border-color: #a8d7b2;
+    }
+
+    .tile.selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(52, 168, 83, 0.22), 0 5px 0 #c6dfc8;
+      transform: translateY(-2px);
+    }
+
+    .tile.hint {
+      border-color: var(--accent-2);
+      box-shadow: 0 0 0 3px rgba(245, 184, 61, 0.28), 0 5px 0 #ead9a7;
+    }
+
+    .tile.error {
+      border-color: var(--danger);
+      box-shadow: 0 0 0 3px rgba(232, 88, 79, 0.20), 0 5px 0 #edc4bf;
+      animation: shake 180ms ease;
+    }
+
+    .tile.removing {
+      opacity: 0;
+      transform: scale(0.72);
+      pointer-events: none;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      40% { transform: translateX(-4px); }
+      70% { transform: translateX(4px); }
+    }
+
+    .line-layer {
+      position: absolute;
+      inset: 10px;
+      z-index: 2;
+      pointer-events: none;
+      overflow: visible;
+    }
+
+    .connect-line {
+      fill: none;
+      stroke: var(--link);
+      stroke-width: 5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      filter: drop-shadow(0 2px 5px rgba(40, 184, 169, 0.35));
+      animation: lineFade 360ms ease forwards;
+    }
+
+    @keyframes lineFade {
+      from { opacity: 1; }
+      to { opacity: 0; }
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: rgba(246, 248, 244, 0.86);
+      text-align: center;
+      z-index: 4;
+    }
+
+    .overlay[hidden] {
+      display: none;
+    }
+
+    .overlay h1 {
+      margin: 0 0 10px;
+      font-size: clamp(32px, 7vw, 62px);
+      line-height: 1.05;
+    }
+
+    .overlay p {
+      margin: 0 0 18px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    aside {
+      display: grid;
+      gap: 14px;
+    }
+
+    .panel {
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 16px;
+      box-shadow: 0 12px 32px rgba(37, 59, 45, 0.08);
+    }
+
+    .title {
+      margin: 0 0 12px;
+      font-size: 24px;
+      letter-spacing: 0;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .stat {
+      min-height: 72px;
+      border-radius: 8px;
+      background: var(--surface-2);
+      padding: 12px;
+      border: 1px solid #dce7dc;
+    }
+
+    .label {
+      margin-bottom: 8px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .value {
+      font-size: 27px;
+      font-weight: 800;
+      line-height: 1;
+      word-break: keep-all;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    button {
+      min-height: 44px;
+      border: 0;
+      border-radius: 8px;
+      color: #ffffff;
+      background: var(--accent);
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 120ms ease, filter 120ms ease;
+    }
+
+    button:hover {
+      filter: brightness(1.05);
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    .secondary {
+      color: var(--text);
+      background: #dfe9df;
+    }
+
+    .gold {
+      color: #2d2210;
+      background: var(--accent-2);
+    }
+
+    .message {
+      min-height: 24px;
+      margin: 12px 0 0;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .hint-text {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.65;
+    }
+
+    @media (max-width: 860px) {
+      body {
+        padding: 14px;
+      }
+
+      main {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .game {
+        padding: 10px;
+      }
+
+      .board-wrap {
+        min-height: 250px;
+      }
+
+      .board {
+        inset: 8px;
+        gap: 5px;
+      }
+
+      .line-layer {
+        inset: 8px;
+      }
+
+      .tile {
+        border-radius: 6px;
+        box-shadow: 0 3px 0 #d7e7d8;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="game" aria-label="连连看游戏区">
+      <div class="board-wrap" id="boardWrap">
+        <div class="board" id="board"></div>
+        <svg class="line-layer" id="lineLayer" aria-hidden="true"></svg>
+        <div class="overlay" id="overlay">
+          <div>
+            <h1 id="overlayTitle">水果连连看</h1>
+            <p id="overlayText">最多拐两次弯，连上相同水果就能消除。</p>
+            <button id="overlayButton" type="button">立即开始</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside>
+      <section class="panel">
+        <h2 class="title">水果连连看</h2>
+        <div class="stats">
+          <div class="stat">
+            <div class="label">用时</div>
+            <div class="value" id="time">00:00</div>
+          </div>
+          <div class="stat">
+            <div class="label">剩余</div>
+            <div class="value" id="pairs">24 对</div>
+          </div>
+          <div class="stat">
+            <div class="label">步数</div>
+            <div class="value" id="moves">0</div>
+          </div>
+          <div class="stat">
+            <div class="label">最佳</div>
+            <div class="value" id="best">--</div>
+          </div>
+        </div>
+        <div class="actions">
+          <button id="restart" type="button">重新开始</button>
+          <button class="gold" id="hintButton" type="button">提示</button>
+          <button class="secondary" id="shuffleButton" type="button">洗牌</button>
+          <button class="secondary" id="clearSelect" type="button">取消选择</button>
+        </div>
+        <p class="message" id="message">点两张相同水果，能连起来就收进果篮。</p>
+      </section>
+
+      <section class="panel">
+        <p class="hint-text">经典规则：连接线最多只能拐两次弯。棋盘外侧也可以走线，所以边缘水果很有机会偷偷牵手。</p>
+      </section>
+    </aside>
+  </main>
+
+  <script>
+    const rows = 6;
+    const cols = 8;
+    const totalPairs = rows * cols / 2;
+    const fruits = ["🍎", "🍐", "🍊", "🍋", "🍌", "🍉", "🍇", "🍓", "🫐", "🍒", "🍑", "🥝"];
+
+    const boardEl = document.querySelector("#board");
+    const boardWrap = document.querySelector("#boardWrap");
+    const lineLayer = document.querySelector("#lineLayer");
+    const timeEl = document.querySelector("#time");
+    const pairsEl = document.querySelector("#pairs");
+    const movesEl = document.querySelector("#moves");
+    const bestEl = document.querySelector("#best");
+    const messageEl = document.querySelector("#message");
+    const restartBtn = document.querySelector("#restart");
+    const hintButton = document.querySelector("#hintButton");
+    const shuffleButton = document.querySelector("#shuffleButton");
+    const clearSelectBtn = document.querySelector("#clearSelect");
+    const overlay = document.querySelector("#overlay");
+    const overlayTitle = document.querySelector("#overlayTitle");
+    const overlayText = document.querySelector("#overlayText");
+    const overlayButton = document.querySelector("#overlayButton");
+
+    let grid = [];
+    let selected = null;
+    let moves = 0;
+    let remainingPairs = totalPairs;
+    let startedAt = 0;
+    let elapsedBeforeStart = 0;
+    let timer = null;
+    let locked = false;
+    let best = Number(localStorage.getItem("linkBestSeconds") || 0);
+
+    bestEl.textContent = best ? formatTime(best) : "--";
+    newGame();
+
+    function newGame() {
+      stopTimer();
+      selected = null;
+      moves = 0;
+      remainingPairs = totalPairs;
+      elapsedBeforeStart = 0;
+      locked = false;
+      grid = createSolvableBoard();
+      render();
+      updateStats();
+      showOverlay("水果连连看", "最多拐两次弯，连上相同水果就能消除。", "立即开始");
+      setMessage("点两张相同水果，能连起来就收进果篮。");
+    }
+
+    function startGame() {
+      if (!timer) {
+        startedAt = Date.now() - elapsedBeforeStart;
+        timer = setInterval(updateStats, 250);
+      }
+      overlay.hidden = true;
+    }
+
+    function stopTimer() {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+    }
+
+    function createSolvableBoard() {
+      const values = [];
+      for (let i = 0; i < totalPairs; i += 1) {
+        const fruit = fruits[i % fruits.length];
+        values.push(fruit, fruit);
+      }
+      shuffle(values);
+
+      const nextGrid = [];
+      for (let r = 0; r < rows; r += 1) {
+        const row = [];
+        for (let c = 0; c < cols; c += 1) {
+          row.push(values[r * cols + c]);
+        }
+        nextGrid.push(row);
+      }
+
+      return hasAvailableMove(nextGrid) ? nextGrid : createSolvableBoard();
+    }
+
+    function render() {
+      boardEl.innerHTML = "";
+      lineLayer.innerHTML = "";
+
+      for (let r = 0; r < rows; r += 1) {
+        for (let c = 0; c < cols; c += 1) {
+          const value = grid[r][c];
+          const tile = document.createElement("button");
+          tile.type = "button";
+          tile.className = "tile";
+          tile.dataset.row = r;
+          tile.dataset.col = c;
+          tile.textContent = value || "";
+          tile.disabled = !value;
+          tile.setAttribute("aria-label", value ? `${value}，第 ${r + 1} 行第 ${c + 1} 列` : "空格");
+          if (!value) tile.style.visibility = "hidden";
+          boardEl.appendChild(tile);
+        }
+      }
+    }
+
+    function updateStats() {
+      const seconds = timer ? Math.floor((Date.now() - startedAt) / 1000) : Math.floor(elapsedBeforeStart / 1000);
+      timeEl.textContent = formatTime(seconds);
+      pairsEl.textContent = `${remainingPairs} 对`;
+      movesEl.textContent = moves;
+    }
+
+    function formatTime(totalSeconds) {
+      const minutes = String(Math.floor(totalSeconds / 60)).padStart(2, "0");
+      const seconds = String(totalSeconds % 60).padStart(2, "0");
+      return `${minutes}:${seconds}`;
+    }
+
+    function handleTileClick(event) {
+      const tile = event.target.closest(".tile");
+      if (!tile || locked || !tile.textContent) return;
+
+      startGame();
+      clearHints();
+
+      const current = {
+        row: Number(tile.dataset.row),
+        col: Number(tile.dataset.col),
+        value: tile.textContent
+      };
+
+      if (selected && selected.row === current.row && selected.col === current.col) {
+        selected = null;
+        tile.classList.remove("selected");
+        setMessage("已取消选择，水果先放回小盘子。");
+        return;
+      }
+
+      if (!selected) {
+        selected = current;
+        tile.classList.add("selected");
+        setMessage(`选中了 ${current.value}，再找一个一样的。`);
+        return;
+      }
+
+      const firstTile = getTile(selected);
+      const path = selected.value === current.value ? findPath(selected, current, grid) : null;
+      moves += 1;
+
+      const sameFruit = selected.value === current.value;
+
+      if (!path) {
+        tile.classList.add("error");
+        firstTile.classList.add("error");
+        firstTile.classList.remove("selected");
+        selected = null;
+        updateStats();
+        setMessage(sameFruit ? "这条路弯太多啦。" : "图案不同，果篮表示拒收。");
+        setTimeout(() => {
+          tile.classList.remove("error");
+          firstTile.classList.remove("error");
+        }, 260);
+        return;
+      }
+
+      locked = true;
+      drawPath(path);
+      tile.classList.add("selected");
+      setMessage("连上了，漂亮！");
+      setTimeout(() => {
+        removePair(selected, current);
+        selected = null;
+        locked = false;
+      }, 260);
+    }
+
+    function removePair(first, second) {
+      const firstTile = getTile(first);
+      const secondTile = getTile(second);
+      firstTile.classList.add("removing");
+      secondTile.classList.add("removing");
+
+      setTimeout(() => {
+        grid[first.row][first.col] = null;
+        grid[second.row][second.col] = null;
+        remainingPairs -= 1;
+        render();
+        updateStats();
+
+        if (remainingPairs === 0) {
+          completeGame();
+          return;
+        }
+
+        if (!hasAvailableMove(grid)) {
+          setMessage("暂时没有可消除组合，点一下洗牌吧。");
+        }
+      }, 170);
+    }
+
+    function completeGame() {
+      stopTimer();
+      const seconds = Math.floor((Date.now() - startedAt) / 1000);
+      elapsedBeforeStart = seconds * 1000;
+      if (!best || seconds < best) {
+        best = seconds;
+        localStorage.setItem("linkBestSeconds", best);
+        bestEl.textContent = formatTime(best);
+      }
+      showOverlay("通关啦！", `用时 ${formatTime(seconds)}，一共 ${moves} 步。水果们排队鼓掌。`, "再来一局");
+    }
+
+    function findPath(a, b, sourceGrid) {
+      const padded = makePaddedGrid(sourceGrid);
+      const start = { row: a.row + 1, col: a.col + 1 };
+      const end = { row: b.row + 1, col: b.col + 1 };
+      const directions = [
+        { dr: -1, dc: 0 },
+        { dr: 1, dc: 0 },
+        { dr: 0, dc: -1 },
+        { dr: 0, dc: 1 }
+      ];
+      const queue = [{ ...start, dir: -1, turns: 0, path: [start] }];
+      const bestTurns = new Map();
+
+      while (queue.length) {
+        const current = queue.shift();
+        if (current.row === end.row && current.col === end.col) {
+          return current.path.map(point => ({ row: point.row - 1, col: point.col - 1 }));
+        }
+
+        for (let dirIndex = 0; dirIndex < directions.length; dirIndex += 1) {
+          const dir = directions[dirIndex];
+          const turns = current.dir === -1 || current.dir === dirIndex ? current.turns : current.turns + 1;
+          if (turns > 2) continue;
+
+          const next = {
+            row: current.row + dir.dr,
+            col: current.col + dir.dc
+          };
+          if (!isInsidePadded(next.row, next.col)) continue;
+          if (padded[next.row][next.col] && !(next.row === end.row && next.col === end.col)) continue;
+
+          const key = `${next.row},${next.col},${dirIndex}`;
+          if (bestTurns.has(key) && bestTurns.get(key) <= turns) continue;
+          bestTurns.set(key, turns);
+
+          const nextPath = current.dir === dirIndex
+            ? current.path.slice(0, -1).concat(next)
+            : current.path.concat(next);
+          queue.push({ ...next, dir: dirIndex, turns, path: nextPath });
+        }
+      }
+
+      return null;
+    }
+
+    function makePaddedGrid(sourceGrid) {
+      const padded = Array.from({ length: rows + 2 }, () => Array(cols + 2).fill(null));
+      for (let r = 0; r < rows; r += 1) {
+        for (let c = 0; c < cols; c += 1) {
+          padded[r + 1][c + 1] = sourceGrid[r][c];
+        }
+      }
+      return padded;
+    }
+
+    function isInsidePadded(row, col) {
+      return row >= 0 && row < rows + 2 && col >= 0 && col < cols + 2;
+    }
+
+    function drawPath(path) {
+      lineLayer.innerHTML = "";
+      const boardRect = boardEl.getBoundingClientRect();
+      lineLayer.setAttribute("viewBox", `0 0 ${boardRect.width} ${boardRect.height}`);
+      const points = path.map(pointToSvg);
+      const polyline = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+      polyline.setAttribute("class", "connect-line");
+      polyline.setAttribute("points", points.map(point => `${point.x},${point.y}`).join(" "));
+      lineLayer.appendChild(polyline);
+      setTimeout(() => {
+        lineLayer.innerHTML = "";
+      }, 360);
+    }
+
+    function pointToSvg(point) {
+      const boardRect = boardEl.getBoundingClientRect();
+      const cellWidth = boardRect.width / cols;
+      const cellHeight = boardRect.height / rows;
+
+      return {
+        x: (point.col + 0.5) * cellWidth,
+        y: (point.row + 0.5) * cellHeight
+      };
+    }
+
+    function findAvailableMove(sourceGrid) {
+      const seen = new Map();
+      for (let r = 0; r < rows; r += 1) {
+        for (let c = 0; c < cols; c += 1) {
+          const value = sourceGrid[r][c];
+          if (!value) continue;
+          const current = { row: r, col: c, value };
+          const matches = seen.get(value) || [];
+          for (const match of matches) {
+            const path = findPath(match, current, sourceGrid);
+            if (path) return { first: match, second: current, path };
+          }
+          matches.push(current);
+          seen.set(value, matches);
+        }
+      }
+      return null;
+    }
+
+    function hasAvailableMove(sourceGrid) {
+      return Boolean(findAvailableMove(sourceGrid));
+    }
+
+    function showHint() {
+      startGame();
+      clearSelection();
+      clearHints();
+      const move = findAvailableMove(grid);
+      if (!move) {
+        setMessage("没有能连的组合啦，洗牌一下会更香。");
+        return;
+      }
+      getTile(move.first).classList.add("hint");
+      getTile(move.second).classList.add("hint");
+      drawPath(move.path);
+      setMessage("这两颗水果可以连，偷偷告诉你了。");
+    }
+
+    function shuffleRemaining() {
+      startGame();
+      clearSelection();
+      clearHints();
+
+      const positions = [];
+      const values = [];
+      for (let r = 0; r < rows; r += 1) {
+        for (let c = 0; c < cols; c += 1) {
+          if (grid[r][c]) {
+            positions.push({ row: r, col: c });
+            values.push(grid[r][c]);
+          }
+        }
+      }
+
+      let attempts = 0;
+      do {
+        shuffle(values);
+        positions.forEach((pos, index) => {
+          grid[pos.row][pos.col] = values[index];
+        });
+        attempts += 1;
+      } while (!hasAvailableMove(grid) && attempts < 80);
+
+      render();
+      setMessage(hasAvailableMove(grid) ? "洗牌完成，水果们换了个站姿。" : "洗牌后仍然很倔，建议重新开始。");
+    }
+
+    function clearSelection() {
+      if (selected) {
+        const tile = getTile(selected);
+        if (tile) tile.classList.remove("selected");
+      }
+      selected = null;
+      setMessage("选择已清空。");
+    }
+
+    function clearHints() {
+      document.querySelectorAll(".tile.hint").forEach(tile => tile.classList.remove("hint"));
+    }
+
+    function getTile(pos) {
+      return boardEl.querySelector(`[data-row="${pos.row}"][data-col="${pos.col}"]`);
+    }
+
+    function showOverlay(title, text, buttonText) {
+      overlayTitle.textContent = title;
+      overlayText.textContent = text;
+      overlayButton.textContent = buttonText;
+      overlay.hidden = false;
+    }
+
+    function setMessage(text) {
+      messageEl.textContent = text;
+    }
+
+    function shuffle(items) {
+      for (let i = items.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [items[i], items[j]] = [items[j], items[i]];
+      }
+      return items;
+    }
+
+    boardEl.addEventListener("click", handleTileClick);
+    restartBtn.addEventListener("click", newGame);
+    overlayButton.addEventListener("click", () => {
+      if (remainingPairs === 0) {
+        newGame();
+      }
+      startGame();
+    });
+    hintButton.addEventListener("click", showHint);
+    shuffleButton.addEventListener("click", shuffleRemaining);
+    clearSelectBtn.addEventListener("click", clearSelection);
+  </script>
+</body>
+</html>
