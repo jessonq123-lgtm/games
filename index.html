@@ -1,890 +1,488 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>水果连连看</title>
-  <style>
-    :root {
-      color-scheme: light;
-      --bg: #f6f8f4;
-      --surface: #ffffff;
-      --surface-2: #eef5ee;
-      --text: #1f2a24;
-      --muted: #66746d;
-      --line: #d7e0d7;
-      --accent: #34a853;
-      --accent-2: #f5b83d;
-      --danger: #e8584f;
-      --link: #28b8a9;
-      --shadow: 0 22px 60px rgba(37, 59, 45, 0.16);
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      margin: 0;
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      padding: 24px;
-      background:
-        linear-gradient(135deg, rgba(52, 168, 83, 0.12), transparent 34%),
-        linear-gradient(315deg, rgba(245, 184, 61, 0.16), transparent 30%),
-        var(--bg);
-      color: var(--text);
-      font-family: Arial, "Microsoft YaHei", "PingFang SC", sans-serif;
-    }
-
-    main {
-      width: min(1060px, 100%);
-      display: grid;
-      grid-template-columns: minmax(320px, 1fr) 300px;
-      gap: 20px;
-      align-items: start;
-    }
-
-    .game {
-      position: relative;
-      background: rgba(255, 255, 255, 0.92);
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 16px;
-      box-shadow: var(--shadow);
-    }
-
-    .board-wrap {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 8 / 6;
-      min-height: 280px;
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      overflow: hidden;
-      background:
-        linear-gradient(90deg, rgba(31, 42, 36, 0.035) 1px, transparent 1px),
-        linear-gradient(rgba(31, 42, 36, 0.035) 1px, transparent 1px),
-        #f9fcf7;
-      background-size: 12.5% 16.666%;
-    }
-
-    .board {
-      position: absolute;
-      inset: 10px;
-      display: grid;
-      grid-template-columns: repeat(8, minmax(0, 1fr));
-      grid-template-rows: repeat(6, minmax(0, 1fr));
-      gap: 8px;
-      z-index: 1;
-    }
-
-    .tile {
-      position: relative;
-      display: grid;
-      place-items: center;
-      min-width: 0;
-      min-height: 0;
-      border: 1px solid #d9e4d9;
-      border-radius: 8px;
-      background: linear-gradient(180deg, #ffffff, #eef7ef);
-      box-shadow: 0 5px 0 #d7e7d8;
-      font-size: clamp(22px, 5vw, 42px);
-      cursor: pointer;
-      transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease, opacity 180ms ease;
-      user-select: none;
-    }
-
-    .tile:hover {
-      transform: translateY(-2px);
-      border-color: #a8d7b2;
-    }
-
-    .tile.selected {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 3px rgba(52, 168, 83, 0.22), 0 5px 0 #c6dfc8;
-      transform: translateY(-2px);
-    }
-
-    .tile.hint {
-      border-color: var(--accent-2);
-      box-shadow: 0 0 0 3px rgba(245, 184, 61, 0.28), 0 5px 0 #ead9a7;
-    }
-
-    .tile.error {
-      border-color: var(--danger);
-      box-shadow: 0 0 0 3px rgba(232, 88, 79, 0.20), 0 5px 0 #edc4bf;
-      animation: shake 180ms ease;
-    }
-
-    .tile.removing {
-      opacity: 0;
-      transform: scale(0.72);
-      pointer-events: none;
-    }
-
-    @keyframes shake {
-      0%, 100% { transform: translateX(0); }
-      40% { transform: translateX(-4px); }
-      70% { transform: translateX(4px); }
-    }
-
-    .line-layer {
-      position: absolute;
-      inset: 10px;
-      z-index: 2;
-      pointer-events: none;
-      overflow: visible;
-    }
-
-    .connect-line {
-      fill: none;
-      stroke: var(--link);
-      stroke-width: 5;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-      filter: drop-shadow(0 2px 5px rgba(40, 184, 169, 0.35));
-      animation: lineFade 360ms ease forwards;
-    }
-
-    @keyframes lineFade {
-      from { opacity: 1; }
-      to { opacity: 0; }
-    }
-
-    .overlay {
-      position: absolute;
-      inset: 0;
-      display: grid;
-      place-items: center;
-      padding: 24px;
-      background: rgba(246, 248, 244, 0.86);
-      text-align: center;
-      z-index: 4;
-    }
-
-    .overlay[hidden] {
-      display: none;
-    }
-
-    .overlay h1 {
-      margin: 0 0 10px;
-      font-size: clamp(32px, 7vw, 62px);
-      line-height: 1.05;
-    }
-
-    .overlay p {
-      margin: 0 0 18px;
-      color: var(--muted);
-      line-height: 1.6;
-    }
-
-    aside {
-      display: grid;
-      gap: 14px;
-    }
-
-    .panel {
-      background: rgba(255, 255, 255, 0.94);
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 16px;
-      box-shadow: 0 12px 32px rgba(37, 59, 45, 0.08);
-    }
-
-    .title {
-      margin: 0 0 12px;
-      font-size: 24px;
-      letter-spacing: 0;
-    }
-
-    .stats {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-
-    .stat {
-      min-height: 72px;
-      border-radius: 8px;
-      background: var(--surface-2);
-      padding: 12px;
-      border: 1px solid #dce7dc;
-    }
-
-    .label {
-      margin-bottom: 8px;
-      color: var(--muted);
-      font-size: 13px;
-    }
-
-    .value {
-      font-size: 27px;
-      font-weight: 800;
-      line-height: 1;
-      word-break: keep-all;
-    }
-
-    .actions {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-top: 14px;
-    }
-
-    button {
-      min-height: 44px;
-      border: 0;
-      border-radius: 8px;
-      color: #ffffff;
-      background: var(--accent);
-      font: inherit;
-      font-weight: 800;
-      cursor: pointer;
-      transition: transform 120ms ease, filter 120ms ease;
-    }
-
-    button:hover {
-      filter: brightness(1.05);
-    }
-
-    button:active {
-      transform: translateY(1px);
-    }
-
-    .secondary {
-      color: var(--text);
-      background: #dfe9df;
-    }
-
-    .gold {
-      color: #2d2210;
-      background: var(--accent-2);
-    }
-
-    .message {
-      min-height: 24px;
-      margin: 12px 0 0;
-      color: var(--muted);
-      line-height: 1.5;
-    }
-
-    .hint-text {
-      margin: 0;
-      color: var(--muted);
-      font-size: 14px;
-      line-height: 1.65;
-    }
-
-    .sound-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-top: 12px;
-      padding: 10px 12px;
-      border: 1px solid #dce7dc;
-      border-radius: 8px;
-      background: #f7faf6;
-      color: var(--muted);
-      font-size: 14px;
-    }
-
-    .toggle {
-      min-height: 34px;
-      min-width: 74px;
-      padding: 0 12px;
-      color: var(--text);
-      background: #dfe9df;
-    }
-
-    .toggle[aria-pressed="true"] {
-      color: #ffffff;
-      background: var(--accent);
-    }
-
-    @media (max-width: 860px) {
-      body {
-        padding: 14px;
-      }
-
-      main {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    @media (max-width: 520px) {
-      .game {
-        padding: 10px;
-      }
-
-      .board-wrap {
-        min-height: 250px;
-      }
-
-      .board {
-        inset: 8px;
-        gap: 5px;
-      }
-
-      .line-layer {
-        inset: 8px;
-      }
-
-      .tile {
-        border-radius: 6px;
-        box-shadow: 0 3px 0 #d7e7d8;
-      }
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>🐍 Neon Snake</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:#0a0e12;
+  display:flex;justify-content:center;align-items:center;
+  min-height:100vh;font-family:system-ui,'Segoe UI',sans-serif;
+  overflow:hidden;touch-action:none;user-select:none
+}
+.game-wrap{
+  position:relative;
+  background:linear-gradient(135deg,#10161d,#151d26);
+  border-radius:18px;padding:24px;
+  box-shadow:0 0 60px rgba(0,255,136,.08),inset 0 1px 0 rgba(255,255,255,.04)
+}
+h1{
+  display:flex;align-items:center;gap:10px;
+  color:#b0f0d0;font-size:20px;font-weight:700;
+  letter-spacing:1px;margin-bottom:14px
+}
+h1 small{color:#4a6a5a;font-weight:400;font-size:12px;margin-left:auto}
+#canvas{
+  display:block;border-radius:10px;
+  background:#0b1117;
+  box-shadow:inset 0 0 40px rgba(0,0,0,.5);
+  width:480px;height:480px;
+  touch-action:none
+}
+.ui-bar{
+  display:flex;align-items:center;gap:14px;
+  margin-top:14px;flex-wrap:wrap
+}
+.ui-bar .stat{
+  display:flex;align-items:center;gap:6px;
+  color:#7a9a8a;font-size:13px
+}
+.ui-bar .stat span{color:#d0f0e0;font-weight:600;font-size:15px;min-width:28px}
+.btn{
+  background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);
+  color:#8ab8a0;padding:6px 14px;border-radius:8px;
+  font-size:12px;cursor:pointer;transition:.15s;
+  font-family:inherit;white-space:nowrap
+}
+.btn:hover{background:rgba(255,255,255,.08);color:#c0e8d0}
+.btn:active{transform:scale(.96)}
+.btn-primary{
+  background:#00cc77;border-color:#00cc77;color:#0a1210;font-weight:600
+}
+.btn-primary:hover{background:#00e688;border-color:#00e688}
+.mode-tag{
+  font-size:11px;padding:3px 10px;border-radius:20px;
+  background:rgba(0,204,119,.1);color:#00cc77;border:1px solid rgba(0,204,119,.2)
+}
+.ui-right{margin-left:auto;display:flex;gap:8px;align-items:center}
+.overlay{
+  position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:10px;
+  background:rgba(5,10,14,.85);backdrop-filter:blur(6px);
+  border-radius:10px;z-index:10;
+  opacity:0;pointer-events:none;transition:opacity .35s
+}
+.overlay.show{opacity:1;pointer-events:auto}
+.overlay h2{color:#e0f4e8;font-size:28px}
+.overlay p{color:#6a8a7a;font-size:14px;line-height:1.6;text-align:center}
+.overlay .sub{color:#4a7a5a;font-size:12px}
+.particle-canvas{
+  position:absolute;inset:0;pointer-events:none;border-radius:10px;z-index:5
+}
+.shake{animation:shake .3s ease}
+@keyframes shake{
+  0%,100%{transform:translate(0)}
+  20%{transform:translate(-4px,2px)}
+  40%{transform:translate(4px,-2px)}
+  60%{transform:translate(-3px,-1px)}
+  80%{transform:translate(3px,1px)}
+}
+@media(max-width:520px){
+  .game-wrap{padding:12px;border-radius:12px}
+  #canvas{width:100%;height:auto;aspect-ratio:1}
+  h1{font-size:16px;margin-bottom:10px}
+  .ui-bar{gap:8px}
+  .btn{font-size:11px;padding:5px 10px}
+  .overlay h2{font-size:22px}
+}
+</style>
 </head>
 <body>
-  <main>
-    <section class="game" aria-label="连连看游戏区">
-      <div class="board-wrap" id="boardWrap">
-        <div class="board" id="board"></div>
-        <svg class="line-layer" id="lineLayer" aria-hidden="true"></svg>
-        <div class="overlay" id="overlay">
-          <div>
-            <h1 id="overlayTitle">水果连连看</h1>
-            <p id="overlayText">最多拐两次弯，连上相同水果就能消除。</p>
-            <button id="overlayButton" type="button">立即开始</button>
-          </div>
-        </div>
-      </div>
-    </section>
+<div class="game-wrap" id="app">
+  <h1>🐍 NEON SNAKE <small>贪吃蛇</small></h1>
+  <div style="position:relative">
+    <canvas id="canvas" width="480" height="480"></canvas>
+    <canvas class="particle-canvas" id="particleCanvas" width="480" height="480"></canvas>
+    <div class="overlay" id="overlay">
+      <h2 id="oTitle">GAME OVER</h2>
+      <p id="oDesc">得分: 0</p>
+      <p class="sub" id="oSub">最高分: 0</p>
+      <button class="btn btn-primary" id="oBtn">再来一局</button>
+    </div>
+  </div>
+  <div class="ui-bar">
+    <div class="stat">🍎 <span id="score">0</span></div>
+    <div class="stat">📏 <span id="length">3</span></div>
+    <div class="stat">🏆 <span id="highScore">0</span></div>
+    <span class="mode-tag" id="modeTag">CLASSIC</span>
+    <div class="ui-right">
+      <button class="btn" id="pauseBtn">⏸ 暂停</button>
+      <button class="btn btn-primary" id="restartBtn">↻ 新局</button>
+    </div>
+  </div>
+</div>
+<script>
+const S=20,G=24,CELL=480/S;
+const canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d');
+const pc=document.getElementById('particleCanvas'),pctx=pc.getContext('2d');
+const scoreEl=document.getElementById('score'),lenEl=document.getElementById('length');
+const hsEl=document.getElementById('highScore'),modeEl=document.getElementById('modeTag');
+const overlay=document.getElementById('overlay'),oTitle=document.getElementById('oTitle');
+const oDesc=document.getElementById('oDesc'),oSub=document.getElementById('oSub');
+const oBtn=document.getElementById('oBtn'),pauseBtn=document.getElementById('pauseBtn');
+const restartBtn=document.getElementById('restartBtn');
+const DIR={UP:{x:0,y:-1},DOWN:{x:0,y:1},LEFT:{x:-1,y:0},RIGHT:{x:1,y:0}};
+let snake, food, dir, nextDir, mode='classic', paused=false, gameOver=false;
+let score=0, highScore=+localStorage.getItem('snakeHighScore')||0, speed=150;
+let obstacles=[], foodTimer=0, powerup=null, powerupTimer=0, particles=[];
+let frameId=null, lastTime=0, accumulator=0, eatCount=0;
+let touchStartX=0,touchStartY=0;
+hsEl.textContent=highScore;
 
-    <aside>
-      <section class="panel">
-        <h2 class="title">水果连连看</h2>
-        <div class="stats">
-          <div class="stat">
-            <div class="label">用时</div>
-            <div class="value" id="time">00:00</div>
-          </div>
-          <div class="stat">
-            <div class="label">剩余</div>
-            <div class="value" id="pairs">24 对</div>
-          </div>
-          <div class="stat">
-            <div class="label">步数</div>
-            <div class="value" id="moves">0</div>
-          </div>
-          <div class="stat">
-            <div class="label">最佳</div>
-            <div class="value" id="best">--</div>
-          </div>
-        </div>
-        <div class="actions">
-          <button id="restart" type="button">重新开始</button>
-          <button class="gold" id="hintButton" type="button">提示</button>
-          <button class="secondary" id="shuffleButton" type="button">洗牌</button>
-          <button class="secondary" id="clearSelect" type="button">取消选择</button>
-        </div>
-        <p class="message" id="message">点两张相同水果，能连起来就收进果篮。</p>
-        <div class="sound-row">
-          <span>背景音乐</span>
-          <button class="toggle" id="musicToggle" type="button" aria-pressed="true">开启</button>
-        </div>
-      </section>
+function init(){
+  const mid=Math.floor(G/2);
+  snake=[{x:Math.floor(G/2),y:mid},{x:Math.floor(G/2)-1,y:mid},{x:Math.floor(G/2)-2,y:mid}];
+  dir=DIR.RIGHT;nextDir=DIR.RIGHT;
+  score=0;eatCount=0;speed=150;
+  obstacles=[];powerup=null;powerupTimer=0;particles=[];
+  scoreEl.textContent=score;lenEl.textContent=snake.length;
+  spawnFood();
+  gameOver=false;paused=false;
+  pauseBtn.textContent='⏸ 暂停';
+  overlay.classList.remove('show');
+  lastTime=0;accumulator=0;
+}
 
-      <section class="panel">
-        <p class="hint-text">经典规则：连接线最多只能拐两次弯。棋盘外侧也可以走线，所以边缘水果很有机会偷偷牵手。</p>
-      </section>
-    </aside>
-  </main>
+function spawnFood(){
+  let pos;
+  do{
+    pos={x:Math.floor(Math.random()*G),y:Math.floor(Math.random()*G)};
+  }while(
+    snake.some(s=>s.x===pos.x&&s.y===pos.y)||
+    obstacles.some(o=>o.x===pos.x&&o.y===pos.y)
+  );
+  const r=Math.random();
+  const type=r<.12?2:r<.30?1:0;
+  food={...pos,type};
+  foodTimer=0;
+}
 
-  <script>
-    const rows = 6;
-    const cols = 8;
-    const totalPairs = rows * cols / 2;
-    const fruits = ["🍎", "🍐", "🍊", "🍋", "🍌", "🍉", "🍇", "🍓", "🫐", "🍒", "🍑", "🥝"];
+function spawnPowerup(){
+  let pos;
+  do{
+    pos={x:Math.floor(Math.random()*G),y:Math.floor(Math.random()*G)};
+  }while(
+    snake.some(s=>s.x===pos.x&&s.y===pos.y)||
+    obstacles.some(o=>o.x===pos.x&&o.y===pos.y)||
+    (food&&food.x===pos.x&&food.y===pos.y)
+  );
+  const types=['shield','ghost','shrink'];
+  powerup={...pos,type:types[Math.floor(Math.random()*types.length)]};
+  powerupTimer=300;
+}
 
-    const boardEl = document.querySelector("#board");
-    const boardWrap = document.querySelector("#boardWrap");
-    const lineLayer = document.querySelector("#lineLayer");
-    const timeEl = document.querySelector("#time");
-    const pairsEl = document.querySelector("#pairs");
-    const movesEl = document.querySelector("#moves");
-    const bestEl = document.querySelector("#best");
-    const messageEl = document.querySelector("#message");
-    const restartBtn = document.querySelector("#restart");
-    const hintButton = document.querySelector("#hintButton");
-    const shuffleButton = document.querySelector("#shuffleButton");
-    const clearSelectBtn = document.querySelector("#clearSelect");
-    const musicToggle = document.querySelector("#musicToggle");
-    const overlay = document.querySelector("#overlay");
-    const overlayTitle = document.querySelector("#overlayTitle");
-    const overlayText = document.querySelector("#overlayText");
-    const overlayButton = document.querySelector("#overlayButton");
+function addObstacle(){
+  if(obstacles.length>=12)return;
+  let pos;
+  do{
+    pos={x:Math.floor(Math.random()*G),y:Math.floor(Math.random()*G)};
+  }while(
+    snake.some(s=>s.x===pos.x&&s.y===pos.y)||
+    obstacles.some(o=>o.x===pos.x&&o.y===pos.y)||
+    (food&&food.x===pos.x&&food.y===pos.y)||
+    (powerup&&powerup.x===pos.x&&powerup.y===pos.y)
+  );
+  obstacles.push(pos);
+}
 
-    let grid = [];
-    let selected = null;
-    let moves = 0;
-    let remainingPairs = totalPairs;
-    let startedAt = 0;
-    let elapsedBeforeStart = 0;
-    let timer = null;
-    let locked = false;
-    let best = Number(localStorage.getItem("linkBestSeconds") || 0);
-    let musicEnabled = localStorage.getItem("linkMusicEnabled") !== "false";
-    let audioContext = null;
-    let musicTimer = null;
-    let musicStep = 0;
+function update(dt){
+  if(paused||gameOver)return;
+  accumulator+=dt;
+  while(accumulator>=speed){
+    accumulator-=speed;
+    tick();
+  }
+}
 
-    bestEl.textContent = best ? formatTime(best) : "--";
-    newGame();
-
-    function newGame() {
-      stopTimer();
-      stopMusic();
-      selected = null;
-      moves = 0;
-      remainingPairs = totalPairs;
-      elapsedBeforeStart = 0;
-      locked = false;
-      grid = createSolvableBoard();
-      render();
-      updateStats();
-      showOverlay("水果连连看", "最多拐两次弯，连上相同水果就能消除。", "立即开始");
-      setMessage("点两张相同水果，能连起来就收进果篮。");
-    }
-
-    function startGame() {
-      if (!timer) {
-        startedAt = Date.now() - elapsedBeforeStart;
-        timer = setInterval(updateStats, 250);
-      }
-      startMusic();
-      overlay.hidden = true;
-    }
-
-    function stopTimer() {
-      if (timer) {
-        clearInterval(timer);
-        timer = null;
-      }
-    }
-
-    function createSolvableBoard() {
-      const values = [];
-      for (let i = 0; i < totalPairs; i += 1) {
-        const fruit = fruits[i % fruits.length];
-        values.push(fruit, fruit);
-      }
-      shuffle(values);
-
-      const nextGrid = [];
-      for (let r = 0; r < rows; r += 1) {
-        const row = [];
-        for (let c = 0; c < cols; c += 1) {
-          row.push(values[r * cols + c]);
-        }
-        nextGrid.push(row);
-      }
-
-      return hasAvailableMove(nextGrid) ? nextGrid : createSolvableBoard();
-    }
-
-    function render() {
-      boardEl.innerHTML = "";
-      lineLayer.innerHTML = "";
-
-      for (let r = 0; r < rows; r += 1) {
-        for (let c = 0; c < cols; c += 1) {
-          const value = grid[r][c];
-          const tile = document.createElement("button");
-          tile.type = "button";
-          tile.className = "tile";
-          tile.dataset.row = r;
-          tile.dataset.col = c;
-          tile.textContent = value || "";
-          tile.disabled = !value;
-          tile.setAttribute("aria-label", value ? `${value}，第 ${r + 1} 行第 ${c + 1} 列` : "空格");
-          if (!value) tile.style.visibility = "hidden";
-          boardEl.appendChild(tile);
-        }
+function tick(){
+  dir=nextDir;
+  const head={x:snake[0].x+dir.x,y:snake[0].y+dir.y};
+  let wrapX=false,wrapY=false;
+  if(head.x<0||head.x>=G||head.y<0||head.y>=G){
+    if(mode==='wrap'){
+      if(head.x<0)head.x=G-1;
+      else if(head.x>=G)head.x=0;
+      if(head.y<0)head.y=G-1;
+      else if(head.y>=G)head.y=0;
+    }else{
+      if(powerup&&powerup.type==='ghost'){
+        if(head.x<0)head.x=G-1;
+        else if(head.x>=G)head.x=0;
+        if(head.y<0)head.y=G-1;
+        else if(head.y>=G)head.y=0;
+      }else{
+        die();return;
       }
     }
-
-    function updateStats() {
-      const seconds = timer ? Math.floor((Date.now() - startedAt) / 1000) : Math.floor(elapsedBeforeStart / 1000);
-      timeEl.textContent = formatTime(seconds);
-      pairsEl.textContent = `${remainingPairs} 对`;
-      movesEl.textContent = moves;
+  }
+  if(snake.some(s=>s.x===head.x&&s.y===head.y)){
+    if(powerup&&powerup.type==='shield'){
+      powerup=null;powerupTimer=0;
+      spawnParticles(head.x*CELL+CELL/2,head.y*CELL+CELL/2,'#00ccff',12);
+    }else{
+      die();return;
     }
-
-    function formatTime(totalSeconds) {
-      const minutes = String(Math.floor(totalSeconds / 60)).padStart(2, "0");
-      const seconds = String(totalSeconds % 60).padStart(2, "0");
-      return `${minutes}:${seconds}`;
+  }
+  if(obstacles.some(o=>o.x===head.x&&o.y===head.y)){
+    if(!(powerup&&powerup.type==='ghost')){
+      die();return;
     }
-
-    function handleTileClick(event) {
-      const tile = event.target.closest(".tile");
-      if (!tile || locked || !tile.textContent) return;
-
-      startGame();
-      clearHints();
-
-      const current = {
-        row: Number(tile.dataset.row),
-        col: Number(tile.dataset.col),
-        value: tile.textContent
-      };
-
-      if (selected && selected.row === current.row && selected.col === current.col) {
-        selected = null;
-        tile.classList.remove("selected");
-        setMessage("已取消选择，水果先放回小盘子。");
-        return;
-      }
-
-      if (!selected) {
-        selected = current;
-        tile.classList.add("selected");
-        setMessage(`选中了 ${current.value}，再找一个一样的。`);
-        return;
-      }
-
-      const firstTile = getTile(selected);
-      const path = selected.value === current.value ? findPath(selected, current, grid) : null;
-      moves += 1;
-
-      const sameFruit = selected.value === current.value;
-
-      if (!path) {
-        tile.classList.add("error");
-        firstTile.classList.add("error");
-        firstTile.classList.remove("selected");
-        selected = null;
-        updateStats();
-        setMessage(sameFruit ? "这条路弯太多啦。" : "图案不同，果篮表示拒收。");
-        setTimeout(() => {
-          tile.classList.remove("error");
-          firstTile.classList.remove("error");
-        }, 260);
-        return;
-      }
-
-      locked = true;
-      drawPath(path);
-      tile.classList.add("selected");
-      setMessage("连上了，漂亮！");
-      setTimeout(() => {
-        removePair(selected, current);
-        selected = null;
-        locked = false;
-      }, 260);
+  }
+  snake.unshift(head);
+  let ate=false;
+  if(food&&head.x===food.x&&head.y===food.y){
+    ate=true;
+    if(food.type===0){score+=10;eatCount++}
+    else if(food.type===1){score+=50;eatCount+=3}
+    else if(food.type===2){
+      score+=5;
+      if(snake.length>2)snake.pop();
+      if(snake.length>2)snake.pop();
     }
-
-    function removePair(first, second) {
-      const firstTile = getTile(first);
-      const secondTile = getTile(second);
-      firstTile.classList.add("removing");
-      secondTile.classList.add("removing");
-
-      setTimeout(() => {
-        grid[first.row][first.col] = null;
-        grid[second.row][second.col] = null;
-        remainingPairs -= 1;
-        render();
-        updateStats();
-
-        if (remainingPairs === 0) {
-          completeGame();
-          return;
-        }
-
-        if (!hasAvailableMove(grid)) {
-          setMessage("暂时没有可消除组合，点一下洗牌吧。");
-        }
-      }, 170);
+    spawnParticles(head.x*CELL+CELL/2,head.y*CELL+CELL/2,
+      food.type===1?'#ffd700':food.type===2?'#ff4466':'#00ff88',food.type===1?18:10);
+    spawnFood();
+    if(eatCount%5===0&&!powerup)spawnPowerup();
+    if(score>0&&Math.floor(score/80)>obstacles.length)addObstacle();
+    if(score>0&&speed>55)speed=Math.max(55,150-Math.floor(score/100)*5);
+  }
+  if(powerup&&head.x===powerup.x&&head.y===powerup.y){
+    spawnParticles(head.x*CELL+CELL/2,head.y*CELL+CELL/2,'#ff8800',15);
+    if(powerup.type==='shrink'&&snake.length>6){
+      const remove=Math.floor(snake.length/2);
+      snake.splice(snake.length-remove,remove);
+      lenEl.textContent=snake.length;
     }
+    powerupTimer=300;
+    eatCount+=1;
+    powerup=null;
+  }
+  if(!ate)snake.pop();
+  if(powerup){
+    powerupTimer--;
+    if(powerupTimer<=0)powerup=null;
+  }
+  lenEl.textContent=snake.length;
+  scoreEl.textContent=score;
+  if(score>highScore){
+    highScore=score;
+    localStorage.setItem('snakeHighScore',highScore);
+    hsEl.textContent=highScore;
+  }
+  foodTimer++;
+  if(food&&food.type===0&&foodTimer>300){spawnFood()}
+  else if(food&&food.type===2&&foodTimer>150){spawnFood()}
+  else if(food&&food.type===1&&foodTimer>400){spawnFood()}
+}
 
-    function completeGame() {
-      stopTimer();
-      stopMusic();
-      const seconds = Math.floor((Date.now() - startedAt) / 1000);
-      elapsedBeforeStart = seconds * 1000;
-      if (!best || seconds < best) {
-        best = seconds;
-        localStorage.setItem("linkBestSeconds", best);
-        bestEl.textContent = formatTime(best);
-      }
-      showOverlay("通关啦！", `用时 ${formatTime(seconds)}，一共 ${moves} 步。水果们排队鼓掌。`, "再来一局");
-    }
+function die(){
+  gameOver=true;
+  oTitle.textContent='💀 GAME OVER';
+  oDesc.textContent=`得分: ${score}`;
+  oSub.textContent=`最高分: ${highScore}  |  长度: ${snake.length}`;
+  overlay.classList.add('show');
+  const wrap=document.querySelector('.game-wrap');
+  wrap.classList.add('shake');
+  setTimeout(()=>wrap.classList.remove('shake'),300);
+  for(let i=0;i<snake.length&&i<30;i++){
+    const s=snake[i];
+    spawnParticles(s.x*CELL+CELL/2,s.y*CELL+CELL/2,'#ff2244',3);
+  }
+}
 
-    function findPath(a, b, sourceGrid) {
-      const padded = makePaddedGrid(sourceGrid);
-      const start = { row: a.row + 1, col: a.col + 1 };
-      const end = { row: b.row + 1, col: b.col + 1 };
-      const directions = [
-        { dr: -1, dc: 0 },
-        { dr: 1, dc: 0 },
-        { dr: 0, dc: -1 },
-        { dr: 0, dc: 1 }
-      ];
-      const queue = [{ ...start, dir: -1, turns: 0, path: [start] }];
-      const bestTurns = new Map();
-
-      while (queue.length) {
-        const current = queue.shift();
-        if (current.row === end.row && current.col === end.col) {
-          return current.path.map(point => ({ row: point.row - 1, col: point.col - 1 }));
-        }
-
-        for (let dirIndex = 0; dirIndex < directions.length; dirIndex += 1) {
-          const dir = directions[dirIndex];
-          const turns = current.dir === -1 || current.dir === dirIndex ? current.turns : current.turns + 1;
-          if (turns > 2) continue;
-
-          const next = {
-            row: current.row + dir.dr,
-            col: current.col + dir.dc
-          };
-          if (!isInsidePadded(next.row, next.col)) continue;
-          if (padded[next.row][next.col] && !(next.row === end.row && next.col === end.col)) continue;
-
-          const key = `${next.row},${next.col},${dirIndex}`;
-          if (bestTurns.has(key) && bestTurns.get(key) <= turns) continue;
-          bestTurns.set(key, turns);
-
-          const nextPath = current.dir === dirIndex
-            ? current.path.slice(0, -1).concat(next)
-            : current.path.concat(next);
-          queue.push({ ...next, dir: dirIndex, turns, path: nextPath });
-        }
-      }
-
-      return null;
-    }
-
-    function makePaddedGrid(sourceGrid) {
-      const padded = Array.from({ length: rows + 2 }, () => Array(cols + 2).fill(null));
-      for (let r = 0; r < rows; r += 1) {
-        for (let c = 0; c < cols; c += 1) {
-          padded[r + 1][c + 1] = sourceGrid[r][c];
-        }
-      }
-      return padded;
-    }
-
-    function isInsidePadded(row, col) {
-      return row >= 0 && row < rows + 2 && col >= 0 && col < cols + 2;
-    }
-
-    function drawPath(path) {
-      lineLayer.innerHTML = "";
-      const boardRect = boardEl.getBoundingClientRect();
-      lineLayer.setAttribute("viewBox", `0 0 ${boardRect.width} ${boardRect.height}`);
-      const points = path.map(pointToSvg);
-      const polyline = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
-      polyline.setAttribute("class", "connect-line");
-      polyline.setAttribute("points", points.map(point => `${point.x},${point.y}`).join(" "));
-      lineLayer.appendChild(polyline);
-      setTimeout(() => {
-        lineLayer.innerHTML = "";
-      }, 360);
-    }
-
-    function pointToSvg(point) {
-      const boardRect = boardEl.getBoundingClientRect();
-      const cellWidth = boardRect.width / cols;
-      const cellHeight = boardRect.height / rows;
-
-      return {
-        x: (point.col + 0.5) * cellWidth,
-        y: (point.row + 0.5) * cellHeight
-      };
-    }
-
-    function findAvailableMove(sourceGrid) {
-      const seen = new Map();
-      for (let r = 0; r < rows; r += 1) {
-        for (let c = 0; c < cols; c += 1) {
-          const value = sourceGrid[r][c];
-          if (!value) continue;
-          const current = { row: r, col: c, value };
-          const matches = seen.get(value) || [];
-          for (const match of matches) {
-            const path = findPath(match, current, sourceGrid);
-            if (path) return { first: match, second: current, path };
-          }
-          matches.push(current);
-          seen.set(value, matches);
-        }
-      }
-      return null;
-    }
-
-    function hasAvailableMove(sourceGrid) {
-      return Boolean(findAvailableMove(sourceGrid));
-    }
-
-    function showHint() {
-      startGame();
-      clearSelection();
-      clearHints();
-      const move = findAvailableMove(grid);
-      if (!move) {
-        setMessage("没有能连的组合啦，洗牌一下会更香。");
-        return;
-      }
-      getTile(move.first).classList.add("hint");
-      getTile(move.second).classList.add("hint");
-      drawPath(move.path);
-      setMessage("这两颗水果可以连，偷偷告诉你了。");
-    }
-
-    function shuffleRemaining() {
-      startGame();
-      clearSelection();
-      clearHints();
-
-      const positions = [];
-      const values = [];
-      for (let r = 0; r < rows; r += 1) {
-        for (let c = 0; c < cols; c += 1) {
-          if (grid[r][c]) {
-            positions.push({ row: r, col: c });
-            values.push(grid[r][c]);
-          }
-        }
-      }
-
-      let attempts = 0;
-      do {
-        shuffle(values);
-        positions.forEach((pos, index) => {
-          grid[pos.row][pos.col] = values[index];
-        });
-        attempts += 1;
-      } while (!hasAvailableMove(grid) && attempts < 80);
-
-      render();
-      setMessage(hasAvailableMove(grid) ? "洗牌完成，水果们换了个站姿。" : "洗牌后仍然很倔，建议重新开始。");
-    }
-
-    function clearSelection() {
-      if (selected) {
-        const tile = getTile(selected);
-        if (tile) tile.classList.remove("selected");
-      }
-      selected = null;
-      setMessage("选择已清空。");
-    }
-
-    function clearHints() {
-      document.querySelectorAll(".tile.hint").forEach(tile => tile.classList.remove("hint"));
-    }
-
-    function getTile(pos) {
-      return boardEl.querySelector(`[data-row="${pos.row}"][data-col="${pos.col}"]`);
-    }
-
-    function showOverlay(title, text, buttonText) {
-      overlayTitle.textContent = title;
-      overlayText.textContent = text;
-      overlayButton.textContent = buttonText;
-      overlay.hidden = false;
-    }
-
-    function setMessage(text) {
-      messageEl.textContent = text;
-    }
-
-    function updateMusicToggle() {
-      musicToggle.textContent = musicEnabled ? "开启" : "关闭";
-      musicToggle.setAttribute("aria-pressed", String(musicEnabled));
-    }
-
-    function toggleMusic() {
-      musicEnabled = !musicEnabled;
-      localStorage.setItem("linkMusicEnabled", String(musicEnabled));
-      updateMusicToggle();
-
-      if (musicEnabled && timer) {
-        startMusic();
-        setMessage("背景音乐已开启，水果节拍启动。");
-      } else {
-        stopMusic();
-        setMessage("背景音乐已关闭，安静连也很优雅。");
-      }
-    }
-
-    function startMusic() {
-      if (!musicEnabled || musicTimer) return;
-
-      audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
-      audioContext.resume();
-      musicStep = 0;
-      playMusicStep();
-      musicTimer = setInterval(playMusicStep, 320);
-    }
-
-    function stopMusic() {
-      if (musicTimer) {
-        clearInterval(musicTimer);
-        musicTimer = null;
-      }
-    }
-
-    function playMusicStep() {
-      if (!audioContext || !musicEnabled) return;
-
-      const melody = [523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 880.00, 698.46];
-      const bass = [261.63, 329.63, 392.00, 329.63];
-      const now = audioContext.currentTime;
-      const note = melody[musicStep % melody.length];
-      const bassNote = bass[Math.floor(musicStep / 2) % bass.length];
-
-      playTone(note, now, 0.16, 0.055, "triangle");
-      if (musicStep % 2 === 0) {
-        playTone(bassNote, now, 0.20, 0.032, "sine");
-      }
-
-      musicStep += 1;
-    }
-
-    function playTone(frequency, start, duration, volume, type) {
-      const oscillator = audioContext.createOscillator();
-      const gain = audioContext.createGain();
-
-      oscillator.type = type;
-      oscillator.frequency.setValueAtTime(frequency, start);
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(volume, start + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-
-      oscillator.connect(gain);
-      gain.connect(audioContext.destination);
-      oscillator.start(start);
-      oscillator.stop(start + duration + 0.03);
-    }
-
-    function shuffle(items) {
-      for (let i = items.length - 1; i > 0; i -= 1) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [items[i], items[j]] = [items[j], items[i]];
-      }
-      return items;
-    }
-
-    boardEl.addEventListener("click", handleTileClick);
-    restartBtn.addEventListener("click", newGame);
-    overlayButton.addEventListener("click", () => {
-      if (remainingPairs === 0) {
-        newGame();
-      }
-      startGame();
+function spawnParticles(x,y,color,n=10){
+  for(let i=0;i<n;i++){
+    const angle=Math.random()*Math.PI*2;
+    const spd=60+Math.random()*140;
+    particles.push({
+      x,y,color,
+      vx:Math.cos(angle)*spd,
+      vy:Math.sin(angle)*spd,
+      life:1,decay:.015+Math.random()*.025,
+      size:2+Math.random()*4
     });
-    hintButton.addEventListener("click", showHint);
-    shuffleButton.addEventListener("click", shuffleRemaining);
-    clearSelectBtn.addEventListener("click", clearSelection);
-    musicToggle.addEventListener("click", toggleMusic);
-    updateMusicToggle();
-  </script>
+  }
+}
+
+function drawParticles(dt){
+  pctx.clearRect(0,0,480,480);
+  for(let i=particles.length-1;i>=0;i--){
+    const p=particles[i];
+    p.x+=p.vx*dt;p.y+=p.vy*dt;
+    p.life-=p.decay;p.vy+=80*dt;
+    if(p.life<=0){particles.splice(i,1);continue}
+    pctx.globalAlpha=p.life*.9;
+    pctx.fillStyle=p.color;
+    pctx.shadowColor=p.color;
+    pctx.shadowBlur=8;
+    pctx.beginPath();
+    pctx.arc(p.x,p.y,p.size*p.life,0,Math.PI*2);
+    pctx.fill();
+  }
+  pctx.shadowBlur=0;pctx.globalAlpha=1;
+}
+
+function draw(){
+  ctx.clearRect(0,0,480,480);
+  ctx.strokeStyle='rgba(255,255,255,.03)';
+  ctx.lineWidth=.5;
+  for(let i=0;i<=G;i++){
+    ctx.beginPath();ctx.moveTo(i*CELL,0);ctx.lineTo(i*CELL,480);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(0,i*CELL);ctx.lineTo(480,i*CELL);ctx.stroke();
+  }
+  obstacles.forEach(o=>{
+    const x=o.x*CELL,y=o.y*CELL;
+    ctx.fillStyle='rgba(255,60,60,.25)';
+    ctx.shadowColor='rgba(255,60,60,.3)';
+    ctx.shadowBlur=12;
+    ctx.fillRect(x+1,y+1,CELL-2,CELL-2);
+    ctx.fillStyle='rgba(255,60,60,.4)';
+    ctx.shadowBlur=0;
+    ctx.fillRect(x+4,y+4,CELL-8,CELL-8);
+  });
+  if(food){
+    const x=food.x*CELL,y=food.y*CELL,cx=x+CELL/2,cy=y+CELL/2;
+    ctx.shadowBlur=20;
+    if(food.type===0){
+      ctx.shadowColor='rgba(0,255,136,.5)';
+      ctx.fillStyle='#00ff88';
+      ctx.beginPath();ctx.arc(cx,cy,8,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='rgba(255,255,255,.3)';
+      ctx.beginPath();ctx.arc(cx-2,cy-2,3,0,Math.PI*2);ctx.fill();
+    }else if(food.type===1){
+      const glow=.5+.5*Math.sin(Date.now()/200);
+      ctx.shadowColor=`rgba(255,215,0,${.4+glow*.4})`;
+      ctx.fillStyle='#ffd700';
+      ctx.beginPath();ctx.arc(cx,cy,10,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='rgba(255,255,255,.3)';
+      ctx.beginPath();ctx.arc(cx-2,cy-3,3,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#fff5cc';
+      ctx.shadowBlur=12;
+      const s=4+glow*3;
+      ctx.fillRect(cx-s/2,cy-s/2,s,s);
+    }else{
+      ctx.shadowColor='rgba(255,68,102,.5)';
+      ctx.fillStyle='#ff4466';
+      ctx.beginPath();ctx.arc(cx,cy,7,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='rgba(180,0,40,.4)';
+      ctx.beginPath();ctx.arc(cx,cy,5,0,Math.PI*2);ctx.fill();
+    }
+    ctx.shadowBlur=0;
+  }
+  if(powerup){
+    const x=powerup.x*CELL,y=powerup.y*CELL,cx=x+CELL/2,cy=y+CELL/2;
+    const pulse=.7+.3*Math.sin(Date.now()/150);
+    ctx.shadowColor='rgba(255,136,0,.6)';
+    ctx.shadowBlur=18;
+    ctx.fillStyle='#ff8800';
+    ctx.beginPath();ctx.arc(cx,cy,9*pulse,0,Math.PI*2);ctx.fill();
+    const icons={shield:'🛡',ghost:'👻',shrink:'✂'};
+    ctx.shadowBlur=0;
+    ctx.font='12px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillStyle='#fff';ctx.fillText(icons[powerup.type],cx,cy+1);
+  }
+  snake.forEach((s,i)=>{
+    const x=s.x*CELL,y=s.y*CELL;
+    const t=i/snake.length;
+    const hue=120+t*60;
+    const lightness=55-t*20;
+    const glow=i===0?18:6;
+    ctx.shadowColor=i===0?'rgba(0,255,136,.6)':'rgba(0,255,136,.2)';
+    ctx.shadowBlur=glow;
+    const grad=ctx.createRadialGradient(x+CELL/2,y+CELL/2,2,x+CELL/2,y+CELL/2,CELL/2);
+    grad.addColorStop(0,`hsl(${hue},80%,${lightness+15}%)`);
+    grad.addColorStop(1,`hsl(${hue},70%,${lightness}%)`);
+    ctx.fillStyle=grad;
+    const r=i===0?CELL/2-1:CELL/2-2;
+    ctx.beginPath();ctx.roundRect(x+1,y+1,CELL-2,CELL-2,i===0?5:3);ctx.fill();
+    if(i===0){
+      ctx.shadowBlur=0;
+      ctx.fillStyle='#fff';
+      let ex,ey;
+      if(dir===DIR.RIGHT){ex=14;ey=9}else if(dir===DIR.LEFT){ex=6;ey=9}
+      else if(dir===DIR.DOWN){ex=9;ey=14}else{ex=9;ey=6}
+      ctx.beginPath();ctx.arc(x+ex,y+ey,2.5,0,Math.PI*2);ctx.fill();
+      ctx.beginPath();ctx.arc(x+(24-ex),y+ey,2.5,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#111';
+      ctx.beginPath();ctx.arc(x+ex+dir.x,y+ey+dir.y,1.2,0,Math.PI*2);ctx.fill();
+      ctx.beginPath();ctx.arc(x+(24-ex)+dir.x,y+ey+dir.y,1.2,0,Math.PI*2);ctx.fill();
+    }
+  });
+  ctx.shadowBlur=0;
+  if(powerup){
+    ctx.fillStyle='rgba(255,136,0,.15)';
+    ctx.fillRect(0,0,480*(powerupTimer/300),3);
+  }
+}
+
+function loop(time){
+  if(!lastTime)lastTime=time;
+  const dt=Math.min((time-lastTime)/1000,0.1);
+  lastTime=time;
+  update(dt*1000);
+  draw();
+  drawParticles(dt);
+  frameId=requestAnimationFrame(loop);
+}
+
+function startGame(){
+  if(frameId)cancelAnimationFrame(frameId);
+  init();
+  frameId=requestAnimationFrame(loop);
+}
+
+document.addEventListener('keydown',e=>{
+  if(gameOver&&e.key===' '){startGame();return}
+  if(gameOver)return;
+  if(e.key===' '){e.preventDefault();togglePause();return}
+  if(e.key==='m'||e.key==='M'){toggleMode();return}
+  let nd;
+  if(e.key==='ArrowUp'||e.key==='w'||e.key==='W')nd=DIR.UP;
+  else if(e.key==='ArrowDown'||e.key==='s'||e.key==='S')nd=DIR.DOWN;
+  else if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A')nd=DIR.LEFT;
+  else if(e.key==='ArrowRight'||e.key==='d'||e.key==='D')nd=DIR.RIGHT;
+  else return;
+  e.preventDefault();
+  if(nd.x+dir.x===0&&nd.y+dir.y===0)return;
+  nextDir=nd;
+});
+canvas.addEventListener('touchstart',e=>{
+  const t=e.touches[0];
+  touchStartX=t.clientX;touchStartY=t.clientY;
+},{passive:true});
+canvas.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+canvas.addEventListener('touchend',e=>{
+  if(gameOver){startGame();return}
+  if(!touchStartX)return;
+  const dx=e.changedTouches[0].clientX-touchStartX;
+  const dy=e.changedTouches[0].clientY-touchStartY;
+  const absDx=Math.abs(dx),absDy=Math.abs(dy);
+  if(Math.max(absDx,absDy)<15)return;
+  let nd;
+  if(absDx>absDy)nd=dx>0?DIR.RIGHT:DIR.LEFT;
+  else nd=dy>0?DIR.DOWN:DIR.UP;
+  if(nd.x+dir.x===0&&nd.y+dir.y===0)return;
+  nextDir=nd;
+  touchStartX=0;touchStartY=0;
+},{passive:true});
+canvas.addEventListener('click',()=>{
+  if(!gameOver)togglePause();
+});
+function togglePause(){
+  paused=!paused;
+  pauseBtn.textContent=paused?'▶ 继续':'⏸ 暂停';
+  if(!paused)lastTime=0;
+}
+function toggleMode(){
+  mode=mode==='classic'?'wrap':'classic';
+  modeEl.textContent=mode==='classic'?'CLASSIC':'WRAP';
+}
+restartBtn.addEventListener('click',startGame);
+pauseBtn.addEventListener('click',togglePause);
+oBtn.addEventListener('click',startGame);
+startGame();
+</script>
 </body>
 </html>
